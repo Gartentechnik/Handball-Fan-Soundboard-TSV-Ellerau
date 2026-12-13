@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -7,70 +8,58 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <title>TSV Ellerau – Handball Fan Power</title>
 <style>
-:root {
- --bg:#101217;
- --panel:#1b2029;
- --red:#e53935;
- --white:#f7f7f7;
- --muted:#aeb7c4;
+:root{
+ --bg:#101217;--panel:#1b2029;--red:#e53935;
+ --white:#f7f7f7;--muted:#aeb7c4;
 }
 *{box-sizing:border-box}
-body{
- margin:0;background:var(--bg);color:var(--white);
- font-family:system-ui,sans-serif;
-}
+body{margin:0;background:var(--bg);color:var(--white);font-family:system-ui,sans-serif}
 header{
  padding:25px 15px;text-align:center;
  background:linear-gradient(145deg,#191d25,#36191d);
- border-bottom:3px solid var(--red);
+ border-bottom:3px solid var(--red)
 }
 h1{font-size:28px;line-height:1.1;margin:0;font-weight:900}
 header p{font-size:14px}
 main{max-width:760px;margin:auto;padding:14px}
 .status{
- background:var(--panel);padding:14px;
- border-radius:12px;display:flex;
- justify-content:space-between;margin-bottom:15px;
+ background:var(--panel);padding:14px;border-radius:12px;
+ display:flex;justify-content:space-between;margin-bottom:15px
 }
 #ready{color:#8fe0aa}
-.tabs{display:flex;gap:8px;overflow-x:auto;margin:15px 0}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin:15px 0;padding-bottom:5px}
 button{
  border:0;border-radius:12px;padding:13px;
  background:#343d4a;color:white;font-weight:800;
- font-size:14px;
+ font-size:14px;cursor:pointer
 }
 .tab.active{background:var(--red)}
-.grid{
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
- gap:10px;
-}
+.player-tab.active{background:#20577f}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .sound{
  min-height:110px;border-radius:16px;
  background:linear-gradient(145deg,#b92d2b,#7c2022);
  color:white;font-size:15px;font-weight:900;
- display:flex;flex-direction:column;
- align-items:center;justify-content:center;gap:8px;
- padding:12px;
+ display:flex;flex-direction:column;align-items:center;
+ justify-content:center;gap:8px;padding:12px
 }
 .sound:nth-child(4n+2){background:#20577f}
 .sound:nth-child(4n+3){background:#286c49}
 .sound:nth-child(4n){background:#805a18}
+.player-sound{background:linear-gradient(145deg,#20577f,#142f4b);min-height:105px}
 .emoji{font-size:30px}
 small{font-size:11px}
 .stop{width:100%;background:#922626;margin:15px 0}
-.panel{
- background:var(--panel);border-radius:15px;
- padding:15px;margin:15px 0;
-}
+.panel{background:var(--panel);border-radius:15px;padding:15px;margin:15px 0}
 .muted{color:var(--muted);font-size:13px;line-height:1.5}
 input{
  width:100%;padding:12px;border-radius:10px;
- background:#11151b;color:white;border:1px solid #414957;
- margin:7px 0;
+ background:#11151b;color:white;border:1px solid #414957;margin:7px 0
 }
 .row{display:flex;gap:8px}
 .row button{flex:1}
 footer{text-align:center;color:var(--muted);padding:15px;font-size:11px}
+.section-title{margin:22px 0 8px;font-size:17px}
 </style>
 </head>
 <body>
@@ -81,12 +70,12 @@ footer{text-align:center;color:var(--muted);padding:15px;font-size:11px}
 </header>
 
 <main>
-
 <div class="status">
 <span>🔊 Originale MP3-Aufnahmen</span>
 <b id="ready">Bereit</b>
 </div>
 
+<h3 class="section-title">🏟️ Allgemeine Sounds</h3>
 <div class="tabs" id="tabs">
 <button class="tab active" data-cat="Alle">Alle 19</button>
 <button class="tab" data-cat="ElevenLabs">10 Stimmen</button>
@@ -95,12 +84,20 @@ footer{text-align:center;color:var(--muted);padding:15px;font-size:11px}
 <button class="tab" data-cat="Effekte">Effekte</button>
 </div>
 
-<p class="muted">
-17 Sprachaufnahmen und 2 Soundeffekte.
-Alle Sprachaufnahmen werden direkt als MP3 abgespielt.
-</p>
-
+<div id="generalSection">
+<p class="muted">17 Sprachaufnahmen und 2 Soundeffekte.</p>
 <div class="grid" id="sounds"></div>
+</div>
+
+<h3 class="section-title">⭐ Unsere Spieler</h3>
+<p class="muted">Spieler auswählen und persönliche Stadionrufe abspielen.</p>
+<div class="tabs" id="playerTabs"></div>
+
+<div id="playerSection" hidden>
+<h2 id="playerTitle"></h2>
+<p class="muted">Persönliche Anfeuerungsrufe</p>
+<div class="grid" id="playerSounds"></div>
+</div>
 
 <button class="stop" id="stop">⏹ ALLE SOUNDS STOPPEN</button>
 
@@ -129,7 +126,7 @@ Alle Sprachaufnahmen werden direkt als MP3 abgespielt.
 </main>
 
 <script>
-const defaults = [
+const defaults=[
 {id:'s1',name:'Fiete du geile Schlange',cat:'Stadion',emoji:'📣',src:'aufnahme-01-stadion.mp3'},
 {id:'s2',name:'Weiter so Jungs',cat:'Stadion',emoji:'🏟️',src:'aufnahme-02-stadion.mp3'},
 {id:'s3',name:'Tor Tor Ellerau',cat:'Stadion',emoji:'🔥',src:'aufnahme-03-stadion.mp3'},
@@ -154,9 +151,16 @@ const defaults = [
 {id:'h2',name:'SIEGER-FANFARE',cat:'Effekte',emoji:'🎺',tone:'fanfare'}
 ];
 
+const players=[
+'Fiete','Max','Anton','Paul','Felix','Tim',
+'Nicolas','Philipp','Henry','Mats','Hendrik','Ole'
+];
+
 let currentAudio=null;
 let currentCat='Alle';
-let db, recorder, chunks=[];
+let currentPlayer=null;
+let db,recorder,chunks=[];
+let toneTimer=null;
 
 function stopAll(){
  if(currentAudio){
@@ -164,6 +168,8 @@ function stopAll(){
   currentAudio.currentTime=0;
   currentAudio=null;
  }
+ if('speechSynthesis' in window)speechSynthesis.cancel();
+ if(toneTimer){clearTimeout(toneTimer);toneTimer=null;}
  document.getElementById('ready').textContent='Bereit';
 }
 
@@ -182,6 +188,7 @@ function playFile(src){
  audio.play().then(()=>{
   document.getElementById('ready').textContent='Spielt';
  }).catch(()=>{
+  document.getElementById('ready').textContent='Audiofehler';
   alert('Audio konnte nicht gestartet werden.');
  });
 }
@@ -210,17 +217,37 @@ function playTone(kind){
   osc.stop(ctx.currentTime+i*.22+.18);
  });
  document.getElementById('ready').textContent='Soundeffekt';
- setTimeout(()=>{
+ toneTimer=setTimeout(()=>{
   ctx.close();
+  toneTimer=null;
   document.getElementById('ready').textContent='Bereit';
  },4000);
+}
+
+function speakPlayer(text){
+ stopAll();
+ if(!('speechSynthesis' in window)){
+  alert('Sprachausgabe wird nicht unterstützt.');
+  return;
+ }
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang='de-DE';
+ utterance.rate=.88;
+ utterance.pitch=.85;
+ utterance.volume=1;
+ utterance.onstart=()=>document.getElementById('ready').textContent='Spielerruf läuft';
+ utterance.onend=()=>document.getElementById('ready').textContent='Bereit';
+ utterance.onerror=()=>document.getElementById('ready').textContent='Bereit';
+ speechSynthesis.speak(utterance);
 }
 
 function render(){
  const host=document.getElementById('sounds');
  host.innerHTML='';
- const items=defaults.filter(x=>currentCat==='Alle'||x.cat===currentCat);
- items.forEach(x=>{
+ document.getElementById('playerSection').hidden=true;
+ document.getElementById('generalSection').hidden=false;
+
+ defaults.filter(x=>currentCat==='Alle'||x.cat===currentCat).forEach(x=>{
   const b=document.createElement('button');
   b.className='sound';
   const emoji=document.createElement('span');
@@ -236,15 +263,78 @@ function render(){
  });
 }
 
+function renderPlayerSounds(name){
+ stopAll();
+ document.getElementById('generalSection').hidden=true;
+ const section=document.getElementById('playerSection');
+ section.hidden=false;
+ document.getElementById('playerTitle').textContent='🏆 '+name;
+ const host=document.getElementById('playerSounds');
+ host.innerHTML='';
+
+ const calls=[
+  'Hier kommt '+name+'! Begrüßt unseren Spieler!',
+  name+'! Gib alles! Wir stehen hinter dir!',
+  'Toooor für '+name+'! Was für ein Treffer!',
+  name+'! Du bist nicht zu stoppen!',
+  name+'! Name! TSV Ellerau! Gemeinsam zum Sieg!'
+ ];
+ const icons=['📣','🔥','⚽','💪','🏆'];
+
+ calls.forEach((call,i)=>{
+  const b=document.createElement('button');
+  b.className='sound player-sound';
+  const emoji=document.createElement('span');
+  emoji.className='emoji';
+  emoji.textContent=icons[i];
+  const text=document.createElement('span');
+  text.textContent=call;
+  const small=document.createElement('small');
+  small.textContent='Persönlicher Spielerruf';
+  b.append(emoji,text,small);
+  b.onclick=()=>speakPlayer(call);
+  host.appendChild(b);
+ });
+}
+
+function renderPlayers(){
+ const host=document.getElementById('playerTabs');
+ host.innerHTML='';
+ players.forEach(name=>{
+  const b=document.createElement('button');
+  b.className='tab player-tab';
+  b.textContent=name;
+  b.onclick=()=>{
+   currentPlayer=name;
+   currentCat='Spieler';
+   document.querySelectorAll('#playerTabs button').forEach(t=>
+    t.classList.toggle('active',t===b)
+   );
+   document.querySelectorAll('#tabs button').forEach(t=>
+    t.classList.remove('active')
+   );
+   renderPlayerSounds(name);
+  };
+  host.appendChild(b);
+ });
+}
+
 document.getElementById('tabs').onclick=e=>{
  const b=e.target.closest('button[data-cat]');
  if(!b)return;
  currentCat=b.dataset.cat;
- document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===b));
+ currentPlayer=null;
+ document.querySelectorAll('.tab').forEach(t=>
+  t.classList.toggle('active',t===b)
+ );
+ document.getElementById('generalSection').hidden=false;
+ document.getElementById('playerSection').hidden=true;
+ stopAll();
  render();
 };
 
 document.getElementById('stop').onclick=stopAll;
+renderPlayers();
 
 const request=indexedDB.open('TSVEllerauFanPower',1);
 request.onupgradeneeded=e=>{
@@ -255,6 +345,7 @@ request.onsuccess=e=>{
  db=e.target.result;
  renderSaved();
 };
+request.onerror=()=>console.error('Datenbank konnte nicht geöffnet werden.');
 
 function renderSaved(){
  const el=document.getElementById('saved');
@@ -269,7 +360,11 @@ function renderSaved(){
     stopAll();
     const a=new Audio(URL.createObjectURL(x.blob));
     currentAudio=a;
-    a.play();
+    a.onended=()=>{
+     currentAudio=null;
+     document.getElementById('ready').textContent='Bereit';
+    };
+    a.play().catch(()=>alert('Aufnahme konnte nicht abgespielt werden.'));
    };
    el.appendChild(b);
   });
@@ -278,6 +373,7 @@ function renderSaved(){
 
 document.getElementById('record').onclick=async()=>{
  try{
+  if(!db){alert('Datenbank noch nicht bereit.');return;}
   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
   chunks=[];
   recorder=new MediaRecorder(stream);
