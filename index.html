@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#111318">
 <link rel="manifest" href="./manifest.webmanifest">
 <title>TSV Ellerau – Handball Fan Power</title>
+
 <style>
 :root{
  --bg:#101217;--panel:#1b2029;--red:#e53935;
@@ -33,6 +34,7 @@ button{
  background:#343d4a;color:white;font-weight:800;
  font-size:14px;cursor:pointer
 }
+button:disabled{opacity:.4}
 .tab.active{background:var(--red)}
 .player-tab.active{background:#20577f}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -60,32 +62,47 @@ input{
 .row button{flex:1}
 footer{text-align:center;color:var(--muted);padding:15px;font-size:11px}
 .section-title{margin:22px 0 8px;font-size:17px}
+.manage-item{
+ background:#252c37;border-radius:12px;padding:12px;
+ margin:9px 0;border:1px solid #3b4554;
+}
+.manage-item.dragging{opacity:.4}
+.manage-name{font-weight:800;margin-bottom:8px;overflow-wrap:anywhere}
+.manage-actions{display:flex;flex-wrap:wrap;gap:6px}
+.manage-actions button{padding:9px;font-size:12px}
+.edit-btn{background:#20577f}
+.delete-btn{background:#922626}
+.move-btn{background:#46566b}
+.drag-hint{font-size:11px;color:var(--muted);margin-top:7px}
+#manageList{margin-top:12px}
+.add-btn{background:#286c49}
 </style>
 </head>
-<body>
 
+<body>
 <header>
 <h1>🏆 TSV ELLERAU<br>HANDBALL FAN POWER</h1>
 <p>Dein Fanboard – lautstark dabei!</p>
 </header>
 
 <main>
+
 <div class="status">
 <span>🔊 Originale MP3-Aufnahmen</span>
 <b id="ready">Bereit</b>
 </div>
 
 <h3 class="section-title">🏟️ Allgemeine Sounds</h3>
+
 <div class="tabs" id="tabs">
-<button class="tab active" data-cat="Alle">Alle 19</button>
+<button class="tab active" data-cat="Alle">Alle</button>
 <button class="tab" data-cat="ElevenLabs">10 Stimmen</button>
 <button class="tab" data-cat="Stadion">Stadion</button>
 <button class="tab" data-cat="Montana">Montana</button>
-<button class="tab" data-cat="Effekte">Effekte</button>
+<button class="tab" data-cat="Eigene">Eigene Sounds</button>
 </div>
 
 <div id="generalSection">
-<p class="muted">17 Sprachaufnahmen und 2 Soundeffekte.</p>
 <div class="grid" id="sounds"></div>
 </div>
 
@@ -114,12 +131,19 @@ footer{text-align:center;color:var(--muted);padding:15px;font-size:11px}
 
 <section class="panel">
 <h2>➕ Audiodatei hinzufügen</h2>
+<p class="muted">MP3 oder andere Audiodateien vom Handy auswählen.</p>
+<input id="fileName" placeholder="Name des neuen Sounds">
 <input id="file" type="file" accept="audio/*">
 </section>
 
 <section class="panel">
-<h2>💾 Gespeicherte Sounds</h2>
-<div id="saved"></div>
+<h2>⚙️ Sounds verwalten</h2>
+<p class="muted">
+Hier kannst du deine Sounds umbenennen, austauschen,
+löschen und ihre Reihenfolge ändern.
+Halte einen Sound gedrückt und ziehe ihn an eine andere Stelle.
+</p>
+<div id="manageList"></div>
 </section>
 
 <footer>TSV Ellerau Fan Power</footer>
@@ -145,10 +169,7 @@ const defaults=[
 {id:'e7',name:'Tim der Tornado',cat:'ElevenLabs',emoji:'🎤',src:'audio/stimme-07.mp3'},
 {id:'e8',name:'Spitze Anton',cat:'ElevenLabs',emoji:'🎤',src:'audio/stimme-08.mp3'},
 {id:'e9',name:'Felix der Wirbelwind',cat:'ElevenLabs',emoji:'🎤',src:'audio/stimme-09.mp3'},
-{id:'e10',name:'Wir sind der TSV',cat:'ElevenLabs',emoji:'🎤',src:'audio/stimme-10.mp3'},
-
-{id:'h1',name:'STADION-HUPE',cat:'Effekte',emoji:'📯',tone:'horn'},
-{id:'h2',name:'SIEGER-FANFARE',cat:'Effekte',emoji:'🎺',tone:'fanfare'}
+{id:'e10',name:'Wir sind der TSV',cat:'ElevenLabs',emoji:'🎤',src:'audio/stimme-10.mp3'}
 ];
 
 const players=[
@@ -160,7 +181,18 @@ let currentAudio=null;
 let currentCat='Alle';
 let currentPlayer=null;
 let db,recorder,chunks=[];
-let toneTimer=null;
+let dragId=null;
+let soundsCache=[];
+let config={names:{},deleted:[],order:[]};
+
+try{
+ const stored=localStorage.getItem('tsvSoundConfig');
+ if(stored)config={...config,...JSON.parse(stored)};
+}catch(e){console.error(e)}
+
+function saveConfig(){
+ localStorage.setItem('tsvSoundConfig',JSON.stringify(config));
+}
 
 function stopAll(){
  if(currentAudio){
@@ -169,7 +201,6 @@ function stopAll(){
   currentAudio=null;
  }
  if('speechSynthesis' in window)speechSynthesis.cancel();
- if(toneTimer){clearTimeout(toneTimer);toneTimer=null;}
  document.getElementById('ready').textContent='Bereit';
 }
 
@@ -177,51 +208,23 @@ function playFile(src){
  stopAll();
  const audio=new Audio(src);
  currentAudio=audio;
+
  audio.onended=()=>{
   if(currentAudio===audio)currentAudio=null;
   document.getElementById('ready').textContent='Bereit';
  };
+
  audio.onerror=()=>{
   document.getElementById('ready').textContent='Fehler';
   alert('Datei nicht gefunden: '+src);
  };
+
  audio.play().then(()=>{
   document.getElementById('ready').textContent='Spielt';
  }).catch(()=>{
   document.getElementById('ready').textContent='Audiofehler';
   alert('Audio konnte nicht gestartet werden.');
  });
-}
-
-function playTone(kind){
- stopAll();
- const AC=window.AudioContext||window.webkitAudioContext;
- if(!AC)return;
- const ctx=new AC();
- const master=ctx.createGain();
- master.gain.value=.5;
- master.connect(ctx.destination);
- const notes=kind==='horn'
- ?[220,277,330,220,277,330,196,247,294]
- :[392,494,587,523,659,784,587,740,880,659,784,988];
-
- notes.forEach((f,i)=>{
-  const osc=ctx.createOscillator();
-  const gain=ctx.createGain();
-  osc.type='sawtooth';
-  osc.frequency.value=f;
-  gain.gain.value=.12;
-  osc.connect(gain);
-  gain.connect(master);
-  osc.start(ctx.currentTime+i*.22);
-  osc.stop(ctx.currentTime+i*.22+.18);
- });
- document.getElementById('ready').textContent='Soundeffekt';
- toneTimer=setTimeout(()=>{
-  ctx.close();
-  toneTimer=null;
-  document.getElementById('ready').textContent='Bereit';
- },4000);
 }
 
 function speakPlayer(text){
@@ -241,26 +244,147 @@ function speakPlayer(text){
  speechSynthesis.speak(utterance);
 }
 
-function render(){
+function getAll(){
+ return new Promise(resolve=>{
+  if(!db){resolve([]);return}
+  const req=db.transaction('sounds').objectStore('sounds').getAll();
+  req.onsuccess=()=>resolve(req.result||[]);
+  req.onerror=()=>resolve([]);
+ });
+}
+
+function saveRecord(record){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('sounds','readwrite');
+  tx.objectStore('sounds').put(record);
+  tx.oncomplete=()=>resolve();
+  tx.onerror=()=>reject(tx.error);
+ });
+}
+
+function deleteRecord(id){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('sounds','readwrite');
+  tx.objectStore('sounds').delete(id);
+  tx.oncomplete=()=>resolve();
+  tx.onerror=()=>reject(tx.error);
+ });
+}
+
+function getName(sound){
+ return config.names[sound.id]||sound.name;
+}
+
+function sortSounds(list){
+ return list.sort((a,b)=>{
+  const ia=config.order.indexOf(String(a.id));
+  const ib=config.order.indexOf(String(b.id));
+  if(ia===-1&&ib===-1)return 0;
+  if(ia===-1)return 1;
+  if(ib===-1)return -1;
+  return ia-ib;
+ });
+}
+
+async function getVisibleSounds(){
+ const saved=await getAll();
+ soundsCache=saved;
+
+ const base=defaults
+  .filter(x=>!config.deleted.includes(x.id))
+  .map(x=>{
+   const replacement=saved.find(r=>r.id==='replacement-'+x.id);
+   return {
+    ...x,
+    name:getName(x),
+    blob:replacement?replacement.blob:null,
+    isDefault:true
+   };
+  });
+
+ const custom=saved.filter(x=>typeof x.id==='number').map(x=>({
+  ...x,
+  name:x.name,
+  cat:'Eigene',
+  emoji:'🎵',
+  isDefault:false
+ }));
+
+ return sortSounds([...base,...custom]);
+}
+
+async function render(){
  const host=document.getElementById('sounds');
  host.innerHTML='';
+
  document.getElementById('playerSection').hidden=true;
  document.getElementById('generalSection').hidden=false;
 
- defaults.filter(x=>currentCat==='Alle'||x.cat===currentCat).forEach(x=>{
+ const list=await getVisibleSounds();
+
+ const filtered=list.filter(x=>
+  currentCat==='Alle'||x.cat===currentCat
+ );
+
+ filtered.forEach(x=>{
   const b=document.createElement('button');
   b.className='sound';
+
   const emoji=document.createElement('span');
   emoji.className='emoji';
-  emoji.textContent=x.emoji;
+  emoji.textContent=x.emoji||'🎵';
+
   const name=document.createElement('span');
   name.textContent=x.name;
+
   const small=document.createElement('small');
-  small.textContent=x.tone?'Soundeffekt':'Original MP3';
+  small.textContent=x.isDefault?'Original MP3':'Eigener Sound';
+
   b.append(emoji,name,small);
-  b.onclick=()=>x.tone?playTone(x.tone):playFile(x.src);
+  b.onclick=()=>{
+   if(x.blob){
+    playBlob(x.blob);
+   }else if(x.blob===null&&x.isDefault){
+    playFile(x.src);
+   }else if(x.blob){
+    playBlob(x.blob);
+   }
+   else if(!x.isDefault&&x.blob){
+    playBlob(x.blob);
+   }
+  };
+
+  if(!x.isDefault){
+   b.onclick=()=>playBlob(x.blob);
+  }
+
   host.appendChild(b);
  });
+
+ renderManagement(list);
+}
+
+function playBlob(blob){
+ if(!blob)return;
+ stopAll();
+ const url=URL.createObjectURL(blob);
+ const audio=new Audio(url);
+ currentAudio=audio;
+
+ audio.onended=()=>{
+  URL.revokeObjectURL(url);
+  if(currentAudio===audio)currentAudio=null;
+  document.getElementById('ready').textContent='Bereit';
+ };
+
+ audio.onerror=()=>{
+  URL.revokeObjectURL(url);
+  document.getElementById('ready').textContent='Fehler';
+ };
+
+ audio.play().then(()=>{
+  document.getElementById('ready').textContent='Spielt';
+ }).catch(()=>alert('Aufnahme konnte nicht abgespielt werden.'));
 }
 
 function renderPlayerSounds(name){
@@ -269,6 +393,7 @@ function renderPlayerSounds(name){
  const section=document.getElementById('playerSection');
  section.hidden=false;
  document.getElementById('playerTitle').textContent='🏆 '+name;
+
  const host=document.getElementById('playerSounds');
  host.innerHTML='';
 
@@ -279,18 +404,23 @@ function renderPlayerSounds(name){
   name+'! Du bist nicht zu stoppen!',
   name+'! Name! TSV Ellerau! Gemeinsam zum Sieg!'
  ];
+
  const icons=['📣','🔥','⚽','💪','🏆'];
 
  calls.forEach((call,i)=>{
   const b=document.createElement('button');
   b.className='sound player-sound';
+
   const emoji=document.createElement('span');
   emoji.className='emoji';
   emoji.textContent=icons[i];
+
   const text=document.createElement('span');
   text.textContent=call;
+
   const small=document.createElement('small');
   small.textContent='Persönlicher Spielerruf';
+
   b.append(emoji,text,small);
   b.onclick=()=>speakPlayer(call);
   host.appendChild(b);
@@ -300,21 +430,27 @@ function renderPlayerSounds(name){
 function renderPlayers(){
  const host=document.getElementById('playerTabs');
  host.innerHTML='';
+
  players.forEach(name=>{
   const b=document.createElement('button');
   b.className='tab player-tab';
   b.textContent=name;
+
   b.onclick=()=>{
    currentPlayer=name;
    currentCat='Spieler';
+
    document.querySelectorAll('#playerTabs button').forEach(t=>
     t.classList.toggle('active',t===b)
    );
+
    document.querySelectorAll('#tabs button').forEach(t=>
     t.classList.remove('active')
    );
+
    renderPlayerSounds(name);
   };
+
   host.appendChild(b);
  });
 }
@@ -322,13 +458,18 @@ function renderPlayers(){
 document.getElementById('tabs').onclick=e=>{
  const b=e.target.closest('button[data-cat]');
  if(!b)return;
+
  currentCat=b.dataset.cat;
  currentPlayer=null;
- document.querySelectorAll('.tab').forEach(t=>
+
+ document.querySelectorAll('#tabs button').forEach(t=>
   t.classList.toggle('active',t===b)
  );
- document.getElementById('generalSection').hidden=false;
- document.getElementById('playerSection').hidden=true;
+
+ document.querySelectorAll('#playerTabs button').forEach(t=>
+  t.classList.remove('active')
+ );
+
  stopAll();
  render();
 };
@@ -336,80 +477,270 @@ document.getElementById('tabs').onclick=e=>{
 document.getElementById('stop').onclick=stopAll;
 renderPlayers();
 
+/* DATENBANK */
+
 const request=indexedDB.open('TSVEllerauFanPower',1);
+
 request.onupgradeneeded=e=>{
- if(!e.target.result.objectStoreNames.contains('sounds'))
- e.target.result.createObjectStore('sounds',{keyPath:'id',autoIncrement:true});
+ if(!e.target.result.objectStoreNames.contains('sounds')){
+  e.target.result.createObjectStore('sounds',{
+   keyPath:'id',
+   autoIncrement:true
+  });
+ }
 };
+
 request.onsuccess=e=>{
  db=e.target.result;
- renderSaved();
+ render();
 };
-request.onerror=()=>console.error('Datenbank konnte nicht geöffnet werden.');
 
-function renderSaved(){
- const el=document.getElementById('saved');
- if(!db)return;
- const req=db.transaction('sounds').objectStore('sounds').getAll();
- req.onsuccess=()=>{
-  el.innerHTML='';
-  req.result.forEach(x=>{
-   const b=document.createElement('button');
-   b.textContent='▶ '+x.name;
-   b.onclick=()=>{
-    stopAll();
-    const a=new Audio(URL.createObjectURL(x.blob));
-    currentAudio=a;
-    a.onended=()=>{
-     currentAudio=null;
-     document.getElementById('ready').textContent='Bereit';
-    };
-    a.play().catch(()=>alert('Aufnahme konnte nicht abgespielt werden.'));
-   };
-   el.appendChild(b);
+request.onerror=()=>{
+ alert('Datenbank konnte nicht geöffnet werden.');
+};
+
+/* VERWALTUNG */
+
+function renderManagement(list){
+ const host=document.getElementById('manageList');
+ host.innerHTML='';
+
+ list.forEach((x,index)=>{
+  const item=document.createElement('div');
+  item.className='manage-item';
+  item.draggable=true;
+  item.dataset.id=String(x.id);
+
+  const name=document.createElement('div');
+  name.className='manage-name';
+  name.textContent=x.emoji+' '+x.name;
+
+  const actions=document.createElement('div');
+  actions.className='manage-actions';
+
+  const edit=document.createElement('button');
+  edit.className='edit-btn';
+  edit.textContent='✏️ Name';
+  edit.onclick=()=>renameSound(x);
+
+  const replace=document.createElement('button');
+  replace.className='edit-btn';
+  replace.textContent='🎵 Datei';
+  replace.onclick=()=>replaceSound(x);
+
+  const up=document.createElement('button');
+  up.className='move-btn';
+  up.textContent='⬆️';
+  up.disabled=index===0;
+  up.onclick=()=>moveSound(list,index,-1);
+
+  const down=document.createElement('button');
+  down.className='move-btn';
+  down.textContent='⬇️';
+  down.disabled=index===list.length-1;
+  down.onclick=()=>moveSound(list,index,1);
+
+  const del=document.createElement('button');
+  del.className='delete-btn';
+  del.textContent='🗑️ Löschen';
+  del.onclick=()=>removeSound(x);
+
+  actions.append(edit,replace,up,down,del);
+
+  const hint=document.createElement('div');
+  hint.className='drag-hint';
+  hint.textContent='↕ Zum Verschieben gedrückt halten';
+
+  item.append(name,actions,hint);
+
+  item.addEventListener('dragstart',()=>{
+   dragId=String(x.id);
+   item.classList.add('dragging');
   });
- };
+
+  item.addEventListener('dragend',()=>{
+   item.classList.remove('dragging');
+  });
+
+  item.addEventListener('dragover',e=>e.preventDefault());
+
+  item.addEventListener('drop',async e=>{
+   e.preventDefault();
+   const target=String(x.id);
+   if(!dragId||dragId===target)return;
+
+   const ids=list.map(s=>String(s.id));
+   const from=ids.indexOf(dragId);
+   const to=ids.indexOf(target);
+   if(from<0||to<0)return;
+
+   const moved=ids.splice(from,1)[0];
+   ids.splice(to,0,moved);
+
+   config.order=ids;
+   saveConfig();
+   dragId=null;
+   await render();
+  });
+
+  host.appendChild(item);
+ });
 }
+
+async function renameSound(x){
+ const newName=prompt('Neuer Name für den Sound:',x.name);
+ if(newName===null||!newName.trim())return;
+
+ if(x.isDefault){
+  config.names[x.id]=newName.trim();
+  saveConfig();
+ }else{
+  x.name=newName.trim();
+  await saveRecord(x);
+ }
+
+ await render();
+}
+
+async function replaceSound(x){
+ const picker=document.createElement('input');
+ picker.type='file';
+ picker.accept='audio/*';
+
+ picker.onchange=async()=>{
+  const file=picker.files[0];
+  if(!file)return;
+
+  if(x.isDefault){
+   await saveRecord({
+    id:'replacement-'+x.id,
+    blob:file
+   });
+  }else{
+   x.blob=file;
+   await saveRecord(x);
+  }
+
+  alert('Audiodatei wurde ersetzt!');
+  await render();
+ };
+
+ picker.click();
+}
+
+async function removeSound(x){
+ if(!confirm('Möchtest du diesen Sound wirklich löschen?'))return;
+
+ stopAll();
+
+ if(x.isDefault){
+  config.deleted.push(x.id);
+  config.deleted=[...new Set(config.deleted)];
+
+  await deleteRecord('replacement-'+x.id);
+  delete config.names[x.id];
+  config.order=config.order.filter(id=>id!==String(x.id));
+  saveConfig();
+ }else{
+  await deleteRecord(x.id);
+  config.order=config.order.filter(id=>id!==String(x.id));
+  saveConfig();
+ }
+
+ await render();
+}
+
+async function moveSound(list,index,direction){
+ const newIndex=index+direction;
+ if(newIndex<0||newIndex>=list.length)return;
+
+ const ids=list.map(x=>String(x.id));
+ [ids[index],ids[newIndex]]=[ids[newIndex],ids[index]];
+
+ config.order=ids;
+ saveConfig();
+
+ await render();
+}
+
+/* EIGENE AUFNAHME */
 
 document.getElementById('record').onclick=async()=>{
  try{
-  if(!db){alert('Datenbank noch nicht bereit.');return;}
+  if(!db){
+   alert('Datenbank noch nicht bereit.');
+   return;
+  }
+
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+   alert('Mikrofon wird hier nicht unterstützt. Bitte die App über HTTPS öffnen.');
+   return;
+  }
+
   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
   chunks=[];
+
   recorder=new MediaRecorder(stream);
-  recorder.ondataavailable=e=>chunks.push(e.data);
-  recorder.onstop=()=>{
-   stream.getTracks().forEach(t=>t.stop());
-   const blob=new Blob(chunks,{type:recorder.mimeType});
-   const name=document.getElementById('recordName').value||'Eigene Aufnahme';
-   db.transaction('sounds','readwrite').objectStore('sounds').add({name,blob});
-   document.getElementById('recordStatus').textContent='Aufnahme gespeichert';
-   renderSaved();
+  recorder.ondataavailable=e=>{
+   if(e.data.size)chunks.push(e.data);
   };
+
+  recorder.onstop=async()=>{
+   stream.getTracks().forEach(t=>t.stop());
+
+   const blob=new Blob(chunks,{type:recorder.mimeType});
+   const name=document.getElementById('recordName').value.trim()||'Eigene Aufnahme';
+
+   await saveRecord({
+    name,
+    blob,
+    cat:'Eigene'
+   });
+
+   document.getElementById('recordStatus').textContent='Aufnahme gespeichert';
+   await render();
+  };
+
   recorder.start();
+
   document.getElementById('record').disabled=true;
   document.getElementById('finish').disabled=false;
   document.getElementById('recordStatus').textContent='Aufnahme läuft';
- }catch(e){alert('Mikrofon nicht verfügbar.');}
+
+ }catch(e){
+  alert('Mikrofon nicht verfügbar: '+e.message);
+ }
 };
 
 document.getElementById('finish').onclick=()=>{
- if(recorder&&recorder.state==='recording')recorder.stop();
+ if(recorder&&recorder.state==='recording'){
+  recorder.stop();
+ }
  document.getElementById('record').disabled=false;
  document.getElementById('finish').disabled=true;
 };
 
-document.getElementById('file').onchange=e=>{
+/* NEUE AUDIODATEI */
+
+document.getElementById('file').onchange=async e=>{
  const f=e.target.files[0];
  if(!f||!db)return;
- db.transaction('sounds','readwrite').objectStore('sounds').add({
-  name:f.name,blob:f
- });
- e.target.value='';
- renderSaved();
-};
 
-render();
+ const name=document.getElementById('fileName').value.trim()||
+  f.name.replace(/\.[^/.]+$/,'');
+
+ await saveRecord({
+  name,
+  blob:f,
+  cat:'Eigene'
+ });
+
+ e.target.value='';
+ document.getElementById('fileName').value='';
+
+ alert('Neuer Sound wurde gespeichert!');
+ await render();
+};
 </script>
 </body>
 </html>
