@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111318">
+<link rel="manifest" href="manifest.webmanifest">
+<title>TSV Ellerau – Handball Fan Power</title>
+<style>
+:root{--bg:#101217;--panel:#1b2029;--panel2:#252c37;--red:#e53935;--white:#f7f7f7;--muted:#aeb7c4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:22px 16px 14px;text-align:center;background:linear-gradient(145deg,#191d25,#36191d);border-bottom:3px solid var(--red)}
+h1{font-size:clamp(23px,6vw,32px);line-height:1.05;margin:0;font-weight:900;letter-spacing:.3px}header p{margin:8px 0 0;color:#e5e8ed;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px 14px 34px}
+.status{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--panel);padding:11px 13px;border-radius:13px;color:var(--muted);font-size:12px;margin-bottom:14px}
+.status b{color:#8fe0aa}.tabs{display:flex;gap:8px;overflow:auto;margin:12px 0}
+.tab,.btn{border:0;border-radius:12px;padding:12px 14px;background:var(--panel2);color:white;font-weight:800;font-size:14px}
+.tab.active{background:var(--red)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sound{min-height:112px;border:0;border-radius:16px;color:white;font-size:16px;font-weight:900;padding:12px;background:linear-gradient(145deg,#b92d2b,#7c2022);box-shadow:0 4px 0 #551719;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px}
+.sound:nth-child(4n+2){background:linear-gradient(145deg,#276b9f,#174367);box-shadow:0 4px 0 #102f49}
+.sound:nth-child(4n+3){background:linear-gradient(145deg,#31865a,#1e583b);box-shadow:0 4px 0 #153d29}
+.sound:nth-child(4n){background:linear-gradient(145deg,#9b6b1c,#65420d);box-shadow:0 4px 0 #49300b}
+.sound .emoji{font-size:31px}.sound small{font-size:11px;opacity:.85;font-weight:600}
+.panel{background:var(--panel);border-radius:16px;padding:15px;margin:14px 0}
+h2{font-size:18px;margin:0 0 10px}.muted{color:var(--muted);font-size:13px;line-height:1.45}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #414957;background:#11151b;color:white;font-size:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.btn{background:#343d4a;min-height:44px}.btn.red{background:var(--red)}.btn.green{background:#24794c}
+.listitem{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #333b47}
+.listitem:last-child{border:0}.listitem strong{font-size:14px}.listitem small{display:block;color:var(--muted);font-size:11px}
+.stop{width:100%;background:#7c2424;margin:12px 0}
+footer{color:#7f8997;text-align:center;font-size:11px;padding:10px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>🏆 TSV ELLERAU<br>HANDBALL FAN POWER</h1><p>Dein Fanboard für Pauls Spiele · lautstark dabei!</p></header>
+<main>
+<div class="status"><span>🔊 Audioausgabe über dein Android-Handy</span><b id="ready">Bereit</b></div>
+<div class="tabs" id="tabs">
+<button class="tab active" data-cat="Alle">Alle</button><button class="tab" data-cat="Anfeuern">Anfeuern</button><button class="tab" data-cat="Tore & Jubel">Tore & Jubel</button><button class="tab" data-cat="Abwehr">Abwehr</button><button class="tab" data-cat="Eigene">Eigene Sounds</button>
+</div>
+<div class="grid" id="sounds"></div>
+<button class="btn stop" id="stop">⏹ ALLE SOUNDS STOPPEN</button>
+<section class="panel">
+<h2>🎙️ Eigene Aufnahme</h2>
+<p class="muted">Nimm deinen eigenen Anfeuerungsruf auf. Er wird nur auf diesem Handy gespeichert. Mikrofonzugriff funktioniert nach dem Veröffentlichen über eine sichere HTTPS-Adresse.</p>
+<label for="recordName">Name des Sounds</label><input id="recordName" placeholder="z. B. Paul – das war Weltklasse!">
+<div class="row" style="margin-top:10px"><button class="btn red" id="record">● Aufnahme starten</button><button class="btn" id="finish" disabled>■ Aufnahme beenden</button></div>
+<p class="muted" id="recordStatus">Noch keine Aufnahme aktiv.</p>
+</section>
+<section class="panel">
+<h2>➕ Eigene Audiodatei hinzufügen</h2>
+<p class="muted">MP3, WAV oder M4A vom Handy auswählen.</p>
+<input id="file" type="file" accept="audio/*">
+</section>
+<section class="panel">
+<h2>📣 Mannschaftsrufe</h2>
+<label for="team">Mannschaftsname</label><input id="team" value="TSV Ellerau" maxlength="35">
+<p class="muted">Die Beispielrufe verwenden den eingetragenen Namen und die auf deinem Handy verfügbaren deutschen Stimmen.</p>
+</section>
+<section class="panel">
+<h2>💾 Deine gespeicherten Sounds</h2><div id="saved"><p class="muted">Noch keine eigenen Sounds gespeichert.</p></div>
+</section>
+<footer>TSV Ellerau Fan Power · Einzelwiedergabe · Keine Dauerschleife</footer>
+</main>
+<script>
+const defaults=[
+{ id:'a1',emoji:'📣',name:'AUF GEHT’S!',cat:'Anfeuern',text:'Auf gehts, TSV Ellerau!'},
+{ id:'a2',emoji:'🙌',name:'ELLERAU! ELLERAU!',cat:'Anfeuern',text:'Ellerau! Ellerau! Ellerau!'},
+{ id:'a3',emoji:'🔥',name:'KÄMPFEN UND SIEGEN!',cat:'Anfeuern',text:'Kämpfen und siegen! TSV Ellerau!'},
+{ id:'a4',emoji:'🏟️',name:'HIER REGIERT DER TSV!',cat:'Anfeuern',text:'Hier regiert der TSV Ellerau!'},
+{ id:'t1',emoji:'⚡',name:'TOOOOOOR!',cat:'Tore & Jubel',text:'Tooooor für den TSV Ellerau!'},
+{ id:'t2',emoji:'👏',name:'STARK GEMACHT!',cat:'Tore & Jubel',text:'Stark gemacht! Weiter so!'},
+{ id:'d1',emoji:'🛡️',name:'ABWEHR! ABWEHR!',cat:'Abwehr',text:'Abwehr! Abwehr! TSV!'},
+{ id:'d2',emoji:'🥁',name:'WEITER DRUCK MACHEN!',cat:'Abwehr',text:'Weiter Druck machen! Ihr schafft das!'}
+];
+let db, currentCat='Alle', mediaRecorder, chunks=[], currentAudio=null, utterance=null;
+const req=indexedDB.open('TSVEllerauFanPower',1);
+req.onupgradeneeded=e=>{const d=e.target.result;if(!d.objectStoreNames.contains('sounds'))d.createObjectStore('sounds',{keyPath:'id',autoIncrement:true});};
+req.onsuccess=e=>{db=e.target.result;render();};
+function store(mode='readonly'){return db.transaction('sounds',mode).objectStore('sounds')}
+function allSaved(){return new Promise(resolve=>{const r=store().getAll();r.onsuccess=()=>resolve(r.result||[])})}
+function speak(text){stopAll();if(!('speechSynthesis'in window)){alert('Sprachausgabe wird von diesem Browser nicht unterstützt.');return}utterance=new SpeechSynthesisUtterance(text);utterance.lang='de-DE';utterance.rate=.92;utterance.pitch=1.02;speechSynthesis.speak(utterance)}
+function stopAll(){if(currentAudio){currentAudio.pause();currentAudio.currentTime=0;currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();utterance=null;document.getElementById('ready').textContent='Bereit'}
+function playSaved(item){stopAll();const a=new Audio(URL.createObjectURL(item.blob));currentAudio=a;a.onended=()=>{currentAudio=null;document.getElementById('ready').textContent='Bereit'};a.play().then(()=>document.getElementById('ready').textContent='Spielt').catch(()=>alert('Audio konnte nicht abgespielt werden.'))}
+async function render(){if(!db)return;const saved=await allSaved();const host=document.getElementById('sounds');host.innerHTML='';let items=defaults.map(x=>({...x,type:'speech'}));if(currentCat==='Eigene'||currentCat==='Alle')saved.forEach(x=>items.push({...x,type:'saved',cat:'Eigene'}));items=items.filter(x=>currentCat==='Alle'||x.cat===currentCat);items.forEach(x=>{const b=document.createElement('button');b.className='sound';b.innerHTML=`<span class="emoji">${x.emoji||'🔊'}</span><span>${escapeHtml(x.name)}</span><small>${x.type==='speech'?'Sprachruf':'Eigener Sound'}</small>`;b.onclick=()=>x.type==='speech'?speak(x.text.replaceAll('TSV Ellerau',document.getElementById('team').value.trim()||'TSV Ellerau')):playSaved(x);host.appendChild(b)});renderSaved(saved)}
+function renderSaved(items){const el=document.getElementById('saved');if(!items.length){el.innerHTML='<p class="muted">Noch keine eigenen Sounds gespeichert.</p>';return}el.innerHTML='';items.forEach(x=>{const d=document.createElement('div');d.className='listitem';const left=document.createElement('div');left.innerHTML=`<strong>${escapeHtml(x.name)}</strong><small>Eigene Audiodatei / Aufnahme</small>`;const r=document.createElement('div');r.className='row';const p=document.createElement('button');p.className='btn';p.textContent='▶';p.onclick=()=>playSaved(x);const del=document.createElement('button');del.className='btn';del.textContent='✕';del.onclick=()=>{if(confirm('Diesen Sound löschen?')){store('readwrite').delete(x.id);setTimeout(render,100)}};r.append(p,del);d.append(left,r);el.append(d)})}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-cat]');if(!b)return;currentCat=b.dataset.cat;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===b));render()});
+document.getElementById('stop').onclick=stopAll;
+document.getElementById('record').onclick=async()=>{try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Mikrofon benötigt eine sichere HTTPS-Verbindung.');const stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];mediaRecorder=new MediaRecorder(stream);mediaRecorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};mediaRecorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const blob=new Blob(chunks,{type:mediaRecorder.mimeType||'audio/webm'});const name=document.getElementById('recordName').value.trim()||'Meine Aufnahme';store('readwrite').add({name,blob,created:Date.now(),emoji:'🎙️'});document.getElementById('recordStatus').textContent='Aufnahme gespeichert: '+name;currentCat='Eigene';document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.cat==='Eigene'));render()};mediaRecorder.start();document.getElementById('record').disabled=true;document.getElementById('finish').disabled=false;document.getElementById('recordStatus').textContent='Aufnahme läuft …'}catch(err){alert(err.message||'Mikrofon konnte nicht gestartet werden. Bitte Berechtigung erlauben.')}};
+document.getElementById('finish').onclick=()=>{if(mediaRecorder?.state==='recording')mediaRecorder.stop();document.getElementById('record').disabled=false;document.getElementById('finish').disabled=true};
+document.getElementById('file').onchange=e=>{const f=e.target.files[0];if(!f)return;store('readwrite').add({name:f.name.replace(/\.[^.]+$/,''),blob:f,created:Date.now(),emoji:'🎵'});e.target.value='';currentCat='Eigene';document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.cat==='Eigene'));render()};
+if('serviceWorker'in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>

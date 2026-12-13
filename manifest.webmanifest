@@ -1,0 +1,16 @@
+{
+  "name": "TSV Ellerau – Handball Fan Power",
+  "short_name": "TSV Fan Power",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#101217",
+  "theme_color": "#111318",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
