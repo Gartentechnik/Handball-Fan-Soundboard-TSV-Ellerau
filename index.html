@@ -56,6 +56,14 @@ footer{color:#7f8997;text-align:center;font-size:11px;padding:10px}
 <input id="file" type="file" accept="audio/*">
 </section>
 <section class="panel">
+<h2>🎙️ Stadionsprecher-Stimme</h2>
+<p class="muted">Wähle eine auf deinem Android-Handy installierte deutsche Stimme. Die App bevorzugt automatisch eine männlich klingende Stimme, sofern dein Gerät eine anbietet. Die tatsächliche Auswahl hängt von den installierten Android-Sprachpaketen ab.</p>
+<label for="voiceSelect">Deutsche Stimme</label>
+<select id="voiceSelect"><option value="">Stimme wird gesucht …</option></select>
+<div class="row" style="margin-top:10px"><button class="btn" id="testVoice">▶ Stimme testen</button><button class="btn" id="reloadVoices">↻ Stimmen neu laden</button></div>
+<p class="muted" id="voiceStatus">Suche nach verfügbaren deutschen Stimmen …</p>
+</section>
+<section class="panel">
 <h2>📣 Mannschaftsrufe</h2>
 <label for="team">Mannschaftsname</label><input id="team" value="TSV Ellerau" maxlength="35">
 <p class="muted">Die Beispielrufe verwenden den eingetragenen Namen und die auf deinem Handy verfügbaren deutschen Stimmen.</p>
@@ -85,17 +93,31 @@ req.onupgradeneeded=e=>{const d=e.target.result;if(!d.objectStoreNames.contains(
 req.onsuccess=e=>{db=e.target.result;render();};
 function store(mode='readonly'){return db.transaction('sounds',mode).objectStore('sounds')}
 function allSaved(){return new Promise(resolve=>{const r=store().getAll();r.onsuccess=()=>resolve(r.result||[])})}
+let availableVoices=[];
+function preferredGermanVoice(){
+ const german=availableVoices.filter(v=>/^de([_-]|$)/i.test(v.lang));
+ const maleHints=/(male|mann|männ|markus|mark|stefan|thomas|hans|daniel|peter|andreas|bernd|klaus|heiko|david|google deutsch männlich)/i;
+ return german.find(v=>maleHints.test(v.name))||german.find(v=>/de-DE/i.test(v.lang))||german[0]||null;
+}
+function loadVoices(){
+ if(!('speechSynthesis' in window))return;
+ availableVoices=speechSynthesis.getVoices();
+ const select=document.getElementById('voiceSelect');
+ const german=availableVoices.filter(v=>/^de([_-]|$)/i.test(v.lang));
+ select.innerHTML='';
+ if(!german.length){select.innerHTML='<option value="">Keine deutsche Stimme gefunden</option>';document.getElementById('voiceStatus').textContent='Auf dem Handy ist derzeit keine deutsche TTS-Stimme verfügbar. Bitte in den Android-Einstellungen eine deutsche Text-zu-Sprache-Stimme installieren.';return;}
+ german.forEach(v=>{const o=document.createElement('option');o.value=v.voiceURI;o.textContent=v.name+' ('+v.lang+')';select.appendChild(o)});
+ const best=preferredGermanVoice();if(best)select.value=best.voiceURI;
+ document.getElementById('voiceStatus').textContent=best?'Automatisch ausgewählt: '+best.name+'. Falls sie nicht männlich klingt, probiere eine andere Stimme aus.':'Deutsche Stimmen gefunden.';
+}
+function selectedVoice(){const uri=document.getElementById('voiceSelect')?.value;return availableVoices.find(v=>v.voiceURI===uri)||preferredGermanVoice();}
 function speak(text,style='announcer'){
  stopAll();
  if(!('speechSynthesis'in window)){alert('Sprachausgabe wird von diesem Browser nicht unterstützt.');return}
- const u=new SpeechSynthesisUtterance(text);
- u.lang='de-DE';u.volume=1;
- const voices=speechSynthesis.getVoices();
- const german=voices.filter(v=>/^de(-|_)/i.test(v.lang));
- u.voice=german.find(v=>/de-DE/i.test(v.lang))||german[0]||null;
- if(style==='chant'){u.rate=0.88;u.pitch=0.82}
- else if(style==='goal'){u.rate=1.08;u.pitch=1.18}
- else {u.rate=1.12;u.pitch=0.98}
+ const u=new SpeechSynthesisUtterance(text);u.lang='de-DE';u.volume=1;u.voice=selectedVoice();
+ if(style==='chant'){u.rate=0.94;u.pitch=0.88}
+ else if(style==='goal'){u.rate=1.12;u.pitch=1.02}
+ else {u.rate=1.08;u.pitch=0.96}
  u.onstart=()=>document.getElementById('ready').textContent='Anfeuern!';
  u.onend=()=>document.getElementById('ready').textContent='Bereit';
  utterance=u;speechSynthesis.speak(u);
@@ -107,6 +129,10 @@ function renderSaved(items){const el=document.getElementById('saved');if(!items.
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-cat]');if(!b)return;currentCat=b.dataset.cat;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===b));render()});
 document.getElementById('stop').onclick=stopAll;
+document.getElementById('testVoice').onclick=()=>speak('Achtung, TSV Ellerau! Macht euch bereit! Hier kommt der TSV!');
+document.getElementById('reloadVoices').onclick=loadVoices;
+if('speechSynthesis'in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;setTimeout(loadVoices,700);} 
+
 document.getElementById('record').onclick=async()=>{try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('Mikrofon benötigt eine sichere HTTPS-Verbindung.');const stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];mediaRecorder=new MediaRecorder(stream);mediaRecorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};mediaRecorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const blob=new Blob(chunks,{type:mediaRecorder.mimeType||'audio/webm'});const name=document.getElementById('recordName').value.trim()||'Meine Aufnahme';store('readwrite').add({name,blob,created:Date.now(),emoji:'🎙️'});document.getElementById('recordStatus').textContent='Aufnahme gespeichert: '+name;currentCat='Eigene';document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.cat==='Eigene'));render()};mediaRecorder.start();document.getElementById('record').disabled=true;document.getElementById('finish').disabled=false;document.getElementById('recordStatus').textContent='Aufnahme läuft …'}catch(err){alert(err.message||'Mikrofon konnte nicht gestartet werden. Bitte Berechtigung erlauben.')}};
 document.getElementById('finish').onclick=()=>{if(mediaRecorder?.state==='recording')mediaRecorder.stop();document.getElementById('record').disabled=false;document.getElementById('finish').disabled=true};
 document.getElementById('file').onchange=e=>{const f=e.target.files[0];if(!f)return;store('readwrite').add({name:f.name.replace(/\.[^.]+$/,''),blob:f,created:Date.now(),emoji:'🎵'});e.target.value='';currentCat='Eigene';document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.cat==='Eigene'));render()};
