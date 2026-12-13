@@ -57,7 +57,7 @@ footer{color:#7f8997;text-align:center;font-size:11px;padding:10px}
 </section>
 <section class="panel">
 <h2>🎙️ Deine Stimmen</h2>
-<p class="muted">Die zehn importierten ElevenLabs-Sprachproben findest du im Tab „Stimmen“. Wähle dort die Aufnahmen zum Anhören aus. Zusätzlich kannst du zwei unterschiedliche deutsche Stimmen von deinem Android-Gerät: eine für den Stadionsprecher und eine für den Fan-Anheizer. Welche Stimmen verfügbar sind, hängt von den installierten Sprachpaketen ab.</p>
+<p class="muted">Wähle zwei unterschiedliche deutsche Stimmen von deinem Android-Gerät: eine für den Stadionsprecher und eine für den Fan-Anheizer. Welche Stimmen verfügbar sind, hängt von den installierten Sprachpaketen ab.</p>
 <label for="announcerVoice">1. Fußball-Stadionsprecher</label>
 <select id="announcerVoice"><option value="">Stimme wird gesucht …</option></select>
 <div class="row" style="margin-top:8px"><button class="btn" id="testAnnouncer">▶ Stadionsprecher testen</button></div>
@@ -74,7 +74,7 @@ footer{color:#7f8997;text-align:center;font-size:11px;padding:10px}
 <section class="panel">
 <h2>💾 Deine gespeicherten Sounds</h2><div id="saved"><p class="muted">Noch keine eigenen Sounds gespeichert.</p></div>
 </section>
-<footer>TSV Ellerau Fan Power · Zwei auswählbare Stimmen · Einzelwiedergabe</footer>
+<footer>TSV Ellerau Fan Power · Originalrufe, 10 MP3-Stimmen und Soundeffekte</footer>
 </main>
 <script>
 const defaults=[
@@ -91,7 +91,7 @@ const defaults=[
 { id:'c3',emoji:'🥁',name:'SCHLACHTRUF: GEMEINSAM!',cat:'Fan-Chöre',text:'Gemeinsam kämpfen! Gemeinsam siegen! TSV Ellerau!',style:'chant'},
 { id:'h1',emoji:'📯',name:'STADION-HUPE',cat:'Tore & Jubel',tone:'horn'},
 { id:'h2',emoji:'🎺',name:'SIEGER-FANFARE',cat:'Tore & Jubel',tone:'fanfare'},
-...Array.from({length:10},(_,i)=>({id:'voice'+(i+1),emoji:'🎙️',name:'Sprachprobe '+(i+1),cat:'Stimmen',audio:'./audio/stimme-'+String(i+1).padStart(2,'0')+'.mp3'}))
+...Array.from({length:10},(_,i)=>({id:'voice'+(i+1),emoji:'🎙️',name:'ElevenLabs-Stimme '+(i+1),cat:'Stimmen',audio:'./audio/stimme-'+String(i+1).padStart(2,'0')+'.mp3'}))
 ];
 let db, currentCat='Alle', mediaRecorder, chunks=[], currentAudio=null, utterance=null, toneContext=null, toneNodes=[];
 const req=indexedDB.open('TSVEllerauFanPower',1);
@@ -146,9 +146,8 @@ function speak(text,style='announcer'){
  utterance=u;speechSynthesis.speak(u);
 }
 function stopAll(){if(currentAudio){currentAudio.pause();currentAudio.currentTime=0;currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();utterance=null;if(toneContext){toneContext.close().catch(()=>{});toneContext=null;toneNodes=[]}document.getElementById('ready').textContent='Bereit'}
-function playFile(path){stopAll();const a=new Audio(path);currentAudio=a;a.onended=()=>{currentAudio=null;document.getElementById('ready').textContent='Bereit'};a.onerror=()=>{currentAudio=null;document.getElementById('ready').textContent='Audiofehler';alert('Die Audiodatei konnte nicht geladen werden. Bitte prüfen, ob der audio-Ordner mit hochgeladen wurde.');};a.play().then(()=>document.getElementById('ready').textContent='Spielt').catch(()=>alert('Audio konnte nicht abgespielt werden.'))}
 function playSaved(item){stopAll();const a=new Audio(URL.createObjectURL(item.blob));currentAudio=a;a.onended=()=>{currentAudio=null;document.getElementById('ready').textContent='Bereit'};a.play().then(()=>document.getElementById('ready').textContent='Spielt').catch(()=>alert('Audio konnte nicht abgespielt werden.'))}
-async function render(){if(!db)return;const saved=await allSaved();const host=document.getElementById('sounds');host.innerHTML='';let items=defaults.map(x=>({...x,type:x.tone?'tone':'speech'}));if(currentCat==='Eigene'||currentCat==='Alle')saved.forEach(x=>items.push({...x,type:'saved',cat:'Eigene'}));items=items.filter(x=>currentCat==='Alle'||x.cat===currentCat);items.forEach(x=>{const b=document.createElement('button');b.className='sound';b.innerHTML=`<span class="emoji">${x.emoji||'🔊'}</span><span>${escapeHtml(x.name)}</span><small>${x.audio?'MP3-Aufnahme':x.type==='speech'?'Sprachruf':'Eigener Sound'}</small>`;b.onclick=()=>x.audio?playFile(x.audio):x.type==='tone'?playTone(x.tone):x.type==='speech'?speak(x.text.replaceAll('TSV Ellerau',document.getElementById('team').value.trim()||'TSV Ellerau'),x.style||'announcer'):playSaved(x);host.appendChild(b)});renderSaved(saved)}
+async function render(){if(!db)return;const saved=await allSaved();const host=document.getElementById('sounds');host.innerHTML='';let items=defaults.map(x=>({...x,type:x.tone?'tone':'speech'}));if(currentCat==='Eigene'||currentCat==='Alle')saved.forEach(x=>items.push({...x,type:'saved',cat:'Eigene'}));items=items.filter(x=>currentCat==='Alle'||x.cat===currentCat);items.forEach(x=>{const b=document.createElement('button');b.className='sound';b.innerHTML=`<span class="emoji">${x.emoji||'🔊'}</span><span>${escapeHtml(x.name)}</span><small>${x.audio?'Echte MP3-Aufnahme':x.type==='speech'?'Android-Sprachruf':x.type==='tone'?'Soundeffekt':'Eigener Sound'}</small>`;b.onclick=()=>x.audio?playFile(x.audio):x.type==='tone'?playTone(x.tone):x.type==='speech'?speak(x.text.replaceAll('TSV Ellerau',document.getElementById('team').value.trim()||'TSV Ellerau'),x.style||'announcer'):playSaved(x);host.appendChild(b)});renderSaved(saved)}
 function renderSaved(items){const el=document.getElementById('saved');if(!items.length){el.innerHTML='<p class="muted">Noch keine eigenen Sounds gespeichert.</p>';return}el.innerHTML='';items.forEach(x=>{const d=document.createElement('div');d.className='listitem';const left=document.createElement('div');left.innerHTML=`<strong>${escapeHtml(x.name)}</strong><small>Eigene Audiodatei / Aufnahme</small>`;const r=document.createElement('div');r.className='row';const p=document.createElement('button');p.className='btn';p.textContent='▶';p.onclick=()=>playSaved(x);const del=document.createElement('button');del.className='btn';del.textContent='✕';del.onclick=()=>{if(confirm('Diesen Sound löschen?')){store('readwrite').delete(x.id);setTimeout(render,100)}};r.append(p,del);d.append(left,r);el.append(d)})}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-cat]');if(!b)return;currentCat=b.dataset.cat;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===b));render()});
