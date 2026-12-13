@@ -39,9 +39,9 @@ footer{color:#7f8997;text-align:center;font-size:11px;padding:10px}
 <main>
 <div class="status"><span>🔊 Audioausgabe über dein Android-Handy</span><b id="ready">Bereit</b></div>
 <div class="tabs" id="tabs">
-<button class="tab active" data-cat="Alle">Alle</button><button class="tab" data-cat="Anfeuern">Anfeuern</button><button class="tab" data-cat="Tore & Jubel">Tore & Jubel</button><button class="tab" data-cat="Abwehr">Abwehr</button><button class="tab" data-cat="Eigene">Eigene Sounds</button>
+<button class="tab active" data-cat="Alle">Alle</button><button class="tab" data-cat="Anfeuern">Anfeuern</button><button class="tab" data-cat="Tore & Jubel">Tore & Jubel</button><button class="tab" data-cat="Abwehr">Abwehr</button><button class="tab" data-cat="Fan-Chöre">Fan-Chöre</button><button class="tab" data-cat="Eigene">Eigene Sounds</button>
 </div>
-<div class="grid" id="sounds"></div>
+<p class="muted">Hinweis: Die neuen Fan-Chor-Buttons sind zunächst gesprochene Demo-Rufe aus der Android-Stimme. Echte mehrstimmige Stadion-Chöre können wir anschließend als Audioaufnahmen ergänzen.</p><div class="grid" id="sounds"></div>
 <button class="btn stop" id="stop">⏹ ALLE SOUNDS STOPPEN</button>
 <section class="panel">
 <h2>🎙️ Eigene Aufnahme</h2>
@@ -67,14 +67,17 @@ footer{color:#7f8997;text-align:center;font-size:11px;padding:10px}
 </main>
 <script>
 const defaults=[
-{ id:'a1',emoji:'📣',name:'AUF GEHT’S!',cat:'Anfeuern',text:'Auf gehts, TSV Ellerau!'},
-{ id:'a2',emoji:'🙌',name:'ELLERAU! ELLERAU!',cat:'Anfeuern',text:'Ellerau! Ellerau! Ellerau!'},
-{ id:'a3',emoji:'🔥',name:'KÄMPFEN UND SIEGEN!',cat:'Anfeuern',text:'Kämpfen und siegen! TSV Ellerau!'},
-{ id:'a4',emoji:'🏟️',name:'HIER REGIERT DER TSV!',cat:'Anfeuern',text:'Hier regiert der TSV Ellerau!'},
-{ id:'t1',emoji:'⚡',name:'TOOOOOOR!',cat:'Tore & Jubel',text:'Tooooor für den TSV Ellerau!'},
-{ id:'t2',emoji:'👏',name:'STARK GEMACHT!',cat:'Tore & Jubel',text:'Stark gemacht! Weiter so!'},
-{ id:'d1',emoji:'🛡️',name:'ABWEHR! ABWEHR!',cat:'Abwehr',text:'Abwehr! Abwehr! TSV!'},
-{ id:'d2',emoji:'🥁',name:'WEITER DRUCK MACHEN!',cat:'Abwehr',text:'Weiter Druck machen! Ihr schafft das!'}
+{ id:'a1',emoji:'📣',name:'AUF GEHT’S!',cat:'Anfeuern',text:'Auf gehts, TSV Ellerau!',style:'announcer'},
+{ id:'a2',emoji:'🙌',name:'ELLERAU! ELLERAU!',cat:'Anfeuern',text:'Ellerau! Ellerau! Ellerau!',style:'chant'},
+{ id:'a3',emoji:'🔥',name:'KÄMPFEN UND SIEGEN!',cat:'Anfeuern',text:'Kämpfen und siegen! TSV Ellerau!',style:'announcer'},
+{ id:'a4',emoji:'🏟️',name:'HIER REGIERT DER TSV!',cat:'Anfeuern',text:'Hier regiert der TSV Ellerau!',style:'announcer'},
+{ id:'t1',emoji:'⚡',name:'TOOOOOOR!',cat:'Tore & Jubel',text:'Tooooor für den TSV Ellerau!',style:'goal'},
+{ id:'t2',emoji:'👏',name:'STARK GEMACHT!',cat:'Tore & Jubel',text:'Stark gemacht! Weiter so!',style:'announcer'},
+{ id:'d1',emoji:'🛡️',name:'ABWEHR! ABWEHR!',cat:'Abwehr',text:'Abwehr! Abwehr! TSV!',style:'chant'},
+{ id:'d2',emoji:'🥁',name:'WEITER DRUCK MACHEN!',cat:'Abwehr',text:'Weiter Druck machen! Ihr schafft das!',style:'announcer'},
+{ id:'c1',emoji:'📣',name:'FAN-CHOR: TSV! ELLERAU!',cat:'Fan-Chöre',text:'TSV! ELLERAU! TSV! ELLERAU!',style:'chant'},
+{ id:'c2',emoji:'🎉',name:'FAN-CHOR: TOOOOR!',cat:'Fan-Chöre',text:'TOOOOR! TOOOOR! TOOOOR FÜR ELLERAU!',style:'goal'},
+{ id:'c3',emoji:'🥁',name:'SCHLACHTRUF: GEMEINSAM!',cat:'Fan-Chöre',text:'Gemeinsam kämpfen! Gemeinsam siegen! TSV Ellerau!',style:'chant'}
 ];
 let db, currentCat='Alle', mediaRecorder, chunks=[], currentAudio=null, utterance=null;
 const req=indexedDB.open('TSVEllerauFanPower',1);
@@ -82,10 +85,24 @@ req.onupgradeneeded=e=>{const d=e.target.result;if(!d.objectStoreNames.contains(
 req.onsuccess=e=>{db=e.target.result;render();};
 function store(mode='readonly'){return db.transaction('sounds',mode).objectStore('sounds')}
 function allSaved(){return new Promise(resolve=>{const r=store().getAll();r.onsuccess=()=>resolve(r.result||[])})}
-function speak(text){stopAll();if(!('speechSynthesis'in window)){alert('Sprachausgabe wird von diesem Browser nicht unterstützt.');return}utterance=new SpeechSynthesisUtterance(text);utterance.lang='de-DE';utterance.rate=.92;utterance.pitch=1.02;speechSynthesis.speak(utterance)}
+function speak(text,style='announcer'){
+ stopAll();
+ if(!('speechSynthesis'in window)){alert('Sprachausgabe wird von diesem Browser nicht unterstützt.');return}
+ const u=new SpeechSynthesisUtterance(text);
+ u.lang='de-DE';u.volume=1;
+ const voices=speechSynthesis.getVoices();
+ const german=voices.filter(v=>/^de(-|_)/i.test(v.lang));
+ u.voice=german.find(v=>/de-DE/i.test(v.lang))||german[0]||null;
+ if(style==='chant'){u.rate=0.88;u.pitch=0.82}
+ else if(style==='goal'){u.rate=1.08;u.pitch=1.18}
+ else {u.rate=1.12;u.pitch=0.98}
+ u.onstart=()=>document.getElementById('ready').textContent='Anfeuern!';
+ u.onend=()=>document.getElementById('ready').textContent='Bereit';
+ utterance=u;speechSynthesis.speak(u);
+}
 function stopAll(){if(currentAudio){currentAudio.pause();currentAudio.currentTime=0;currentAudio=null}if('speechSynthesis'in window)speechSynthesis.cancel();utterance=null;document.getElementById('ready').textContent='Bereit'}
 function playSaved(item){stopAll();const a=new Audio(URL.createObjectURL(item.blob));currentAudio=a;a.onended=()=>{currentAudio=null;document.getElementById('ready').textContent='Bereit'};a.play().then(()=>document.getElementById('ready').textContent='Spielt').catch(()=>alert('Audio konnte nicht abgespielt werden.'))}
-async function render(){if(!db)return;const saved=await allSaved();const host=document.getElementById('sounds');host.innerHTML='';let items=defaults.map(x=>({...x,type:'speech'}));if(currentCat==='Eigene'||currentCat==='Alle')saved.forEach(x=>items.push({...x,type:'saved',cat:'Eigene'}));items=items.filter(x=>currentCat==='Alle'||x.cat===currentCat);items.forEach(x=>{const b=document.createElement('button');b.className='sound';b.innerHTML=`<span class="emoji">${x.emoji||'🔊'}</span><span>${escapeHtml(x.name)}</span><small>${x.type==='speech'?'Sprachruf':'Eigener Sound'}</small>`;b.onclick=()=>x.type==='speech'?speak(x.text.replaceAll('TSV Ellerau',document.getElementById('team').value.trim()||'TSV Ellerau')):playSaved(x);host.appendChild(b)});renderSaved(saved)}
+async function render(){if(!db)return;const saved=await allSaved();const host=document.getElementById('sounds');host.innerHTML='';let items=defaults.map(x=>({...x,type:'speech'}));if(currentCat==='Eigene'||currentCat==='Alle')saved.forEach(x=>items.push({...x,type:'saved',cat:'Eigene'}));items=items.filter(x=>currentCat==='Alle'||x.cat===currentCat);items.forEach(x=>{const b=document.createElement('button');b.className='sound';b.innerHTML=`<span class="emoji">${x.emoji||'🔊'}</span><span>${escapeHtml(x.name)}</span><small>${x.type==='speech'?'Sprachruf':'Eigener Sound'}</small>`;b.onclick=()=>x.type==='speech'?speak(x.text.replaceAll('TSV Ellerau',document.getElementById('team').value.trim()||'TSV Ellerau'),x.style||'announcer'):playSaved(x);host.appendChild(b)});renderSaved(saved)}
 function renderSaved(items){const el=document.getElementById('saved');if(!items.length){el.innerHTML='<p class="muted">Noch keine eigenen Sounds gespeichert.</p>';return}el.innerHTML='';items.forEach(x=>{const d=document.createElement('div');d.className='listitem';const left=document.createElement('div');left.innerHTML=`<strong>${escapeHtml(x.name)}</strong><small>Eigene Audiodatei / Aufnahme</small>`;const r=document.createElement('div');r.className='row';const p=document.createElement('button');p.className='btn';p.textContent='▶';p.onclick=()=>playSaved(x);const del=document.createElement('button');del.className='btn';del.textContent='✕';del.onclick=()=>{if(confirm('Diesen Sound löschen?')){store('readwrite').delete(x.id);setTimeout(render,100)}};r.append(p,del);d.append(left,r);el.append(d)})}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-cat]');if(!b)return;currentCat=b.dataset.cat;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===b));render()});
